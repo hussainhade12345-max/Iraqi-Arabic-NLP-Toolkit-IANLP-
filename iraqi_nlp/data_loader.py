@@ -73,7 +73,9 @@ def split_dataset(
     stratify_col : Optional[str]
         Column name to stratify splits by
     deduplicate_by_text : bool
-        If True, drops duplicate texts before splitting to eliminate split leakage
+        If True, drops duplicate non-null normalized texts before splitting.
+        Missing text values are retained for separate validation before training.
+        This function does not enforce training-data validation.
     text_col : str
         Column name for text
 
