@@ -243,20 +243,15 @@ def validate_dataframe_schema(
 
     return report
 
-
 def validate_json_dataset(filepath: str) -> ValidationReport:
-    """
-    Validate sample dataset JSON files against documented schema.
-    """
+    """Validate sample dataset JSON files against documented schema."""
 
     report = ValidationReport(
         dataset_name=os.path.basename(filepath)
     )
 
     if not os.path.exists(filepath):
-        report.errors.append(
-            f"File not found: {filepath}"
-        )
+        report.errors.append(f"File not found: {filepath}")
         report.is_valid = False
         return report
 
@@ -264,7 +259,6 @@ def validate_json_dataset(filepath: str) -> ValidationReport:
         with open(filepath, "r", encoding="utf-8") as f:
             content = f.read()
 
-        # Handle file preamble comments if present
         clean_content = content
 
         if clean_content.strip().startswith('"""'):
@@ -272,32 +266,23 @@ def validate_json_dataset(filepath: str) -> ValidationReport:
             end_idx = clean_content.find('"""', 3)
 
             if end_idx != -1:
-                clean_content = (
-                    clean_content[end_idx + 3:].strip()
-                )
+                clean_content = clean_content[end_idx + 3:].strip()
 
         data = json.loads(clean_content)
 
     except Exception as e:
-        report.errors.append(
-            f"JSON parse error: {e}"
-        )
+        report.errors.append(f"JSON parse error: {e}")
         report.is_valid = False
         return report
 
-    # JSON root must be an object
     if not isinstance(data, dict):
-        report.errors.append(
-            "JSON dataset must be an object."
-        )
+        report.errors.append("JSON dataset must be an object.")
         report.is_valid = False
         return report
 
-    # Validate explicitly supplied sample containers
     for key in ("corpus_samples", "samples"):
         if key in data:
             value = data[key]
-
             if (
                 not isinstance(value, list)
                 or not all(isinstance(item, dict) for item in value)
@@ -307,34 +292,25 @@ def validate_json_dataset(filepath: str) -> ValidationReport:
                 )
                 report.is_valid = False
 
-    # Preserve the existing samples fallback behavior
-    samples = (
-        data.get("corpus_samples")
-        or data.get("samples")
-        or []
-    )
+    if not report.is_valid:
+        return report
 
-    if not isinstance(samples, list):
-        samples = []
-
+    samples = data.get("corpus_samples") or data.get("samples") or []
     report.total_records = len(samples)
 
     if not samples:
-        report.warnings.append(
-            "JSON dataset contains no sample records."
-        )
+        report.warnings.append("JSON dataset contains no sample records.")
         return report
 
     df = pd.DataFrame(samples)
-
-    return validate_dataframe_schema(
+    dataframe_report = validate_dataframe_schema(
         df,
-        required_columns=[
-            "text_id", "text", "label_primary"
-        ],
+        required_columns=["text_id", "text", "label_primary"],
         dataset_name=os.path.basename(filepath)
     )
 
+    dataframe_report.total_records = len(samples)
+    return dataframe_report
 
 def detect_data_leakage(
     train_df: pd.DataFrame,
